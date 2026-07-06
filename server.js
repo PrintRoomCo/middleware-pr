@@ -11,8 +11,16 @@ const path = require('path');
 
 const requireAuth = require('./middleware/auth');
 
+const REQUIRED_ENV = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'APP_PASSWORD', 'SESSION_SECRET'];
+const missing = REQUIRED_ENV.filter(k => !process.env[k]);
+if (missing.length) {
+  console.error(`Missing required environment variables: ${missing.join(', ')}`);
+  process.exit(1);
+}
+
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 5000;
+const HOST = '0.0.0.0';
 
 // ── View engine ──────────────────────────────────────────────
 app.set('view engine', 'ejs');
@@ -27,8 +35,11 @@ app.use(express.json());
 // ── Sessions ─────────────────────────────────────────────────
 app.use(cookieSession({
   name: 'session',
-  keys: [process.env.SESSION_SECRET || 'change-me'],
-  maxAge: 1000 * 60 * 60 * 24 // 24 hours
+  keys: [process.env.SESSION_SECRET],
+  maxAge: 1000 * 60 * 60 * 24,
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production'
 }));
 
 // ── Flash-style messages via session ─────────────────────────
@@ -70,10 +81,6 @@ app.use('/products', requireAuth, require('./routes/images'));
 app.use('/products', requireAuth, require('./routes/pricing'));
 
 // ── Start ────────────────────────────────────────────────────
-if (process.env.VERCEL) {
-  module.exports = app;
-} else {
-  app.listen(PORT, () => {
-    console.log(`Product editor running on http://localhost:${PORT}`);
-  });
-}
+app.listen(PORT, HOST, () => {
+  console.log(`Product editor running on http://${HOST}:${PORT}`);
+});
